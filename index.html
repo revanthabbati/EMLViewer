@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional EML Viewer</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: { primary: '#2563eb', secondary: '#475569' }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Custom Animations */
+        .fade-in {
+            animation: fadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            opacity: 0;
+            transform: translateY(15px);
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Smooth transitions for interactive elements */
+        .transition-all-custom { transition: all 0.3s ease; }
+        
+        /* Custom Scrollbar for the iframe body */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex flex-col min-h-screen">
+
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-20">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <svg class="w-8 h-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                </svg>
+                <h1 class="text-xl font-bold text-slate-900 tracking-tight">EML Viewer Pro</h1>
+            </div>
+            <button onclick="location.reload()" class="text-sm font-medium text-slate-500 hover:text-primary transition-all-custom hidden" id="reset-btn">
+                Open Another File
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 py-8 pb-20">
+        
+        <div id="upload-zone" class="fade-in bg-white border-2 border-dashed border-slate-300 rounded-2xl p-12 text-center hover:border-primary hover:bg-blue-50 transition-all-custom cursor-pointer group mt-10 shadow-sm">
+            <input type="file" id="file-input" accept=".eml" class="hidden" />
+            <div class="w-16 h-16 bg-blue-100 text-primary rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                </svg>
+            </div>
+            <h2 class="text-2xl font-semibold text-slate-800 mb-2">Drag & Drop your .eml file here</h2>
+            <p class="text-slate-500 mb-6">or click to browse from your computer</p>
+            <button class="bg-primary hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg shadow-sm transition-all-custom">
+                Select File
+            </button>
+        </div>
+
+        <div id="loading" class="hidden text-center py-20 fade-in">
+            <div class="inline-block animate-spin rounded-full h-10 w-10 border-4 border-slate-200 border-t-primary mb-4"></div>
+            <p class="text-slate-600 font-medium">Processing email securely in your browser...</p>
+        </div>
+
+        <div id="email-display" class="hidden space-y-6">
+            
+            <div class="fade-in bg-white rounded-xl shadow-sm border border-slate-200 p-6" style="animation-delay: 0.1s;">
+                <h2 id="email-subject" class="text-2xl font-bold text-slate-900 mb-4">Subject</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                        <span class="text-slate-500 font-medium w-16 inline-block">From:</span>
+                        <span id="email-from" class="font-medium text-slate-800"></span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 font-medium w-16 inline-block">Date:</span>
+                        <span id="email-date" class="text-slate-800"></span>
+                    </div>
+                    <div class="md:col-span-2">
+                        <span class="text-slate-500 font-medium w-16 inline-block">To:</span>
+                        <span id="email-to" class="text-slate-800"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="attachments-container" class="hidden fade-in bg-white rounded-xl shadow-sm border border-slate-200 p-6" style="animation-delay: 0.2s;">
+                <div class="flex items-center gap-2 mb-4">
+                    <svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
+                    </svg>
+                    <h3 class="text-lg font-semibold text-slate-900">Attachments (<span id="attachment-count">0</span>)</h3>
+                </div>
+                <div id="attachment-list" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    </div>
+            </div>
+
+            <div class="fade-in bg-white rounded-xl shadow-sm border border-slate-200 p-0 overflow-hidden" style="animation-delay: 0.3s;">
+                <div class="bg-slate-50 border-b border-slate-200 px-6 py-3 flex justify-between items-center">
+                    <h3 class="text-sm font-semibold text-slate-700 uppercase tracking-wider">Message Body</h3>
+                </div>
+                <iframe id="email-body-frame" class="w-full h-[600px] border-0 bg-white" sandbox="allow-same-origin allow-popups"></iframe>
+            </div>
+            
+        </div>
+    </main>
+
+    <footer class="fixed bottom-0 w-full bg-slate-900 text-slate-400 py-4 border-t border-slate-800 shadow-[0_-4px_10px_rgba(0,0,0,0.1)] z-30">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between text-sm">
+            <p>&copy; 2026 Revanth Reddy Abbati. All rights reserved.</p>
+            <div class="flex gap-4 mt-2 sm:mt-0">
+                <a href="#" class="hover:text-white transition-colors">Privacy Policy</a>
+                <a href="#" class="hover:text-white transition-colors">Terms of Service</a>
+            </div>
+        </div>
+    </footer>
+
+    <script type="module">
+        // Import PostalMime library directly from CDN to parse emails
+        import PostalMime from 'https://esm.sh/postal-mime@2.2.1';
+
+        const uploadZone = document.getElementById('upload-zone');
+        const fileInput = document.getElementById('file-input');
+        const loading = document.getElementById('loading');
+        const emailDisplay = document.getElementById('email-display');
+        const resetBtn = document.getElementById('reset-btn');
+
+        // Setup Drag & Drop and Click behavior
+        uploadZone.addEventListener('click', () => fileInput.click());
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('border-primary', 'bg-blue-50');
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('border-primary', 'bg-blue-50');
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('border-primary', 'bg-blue-50');
+            if (e.dataTransfer.files.length) {
+                processFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                processFile(e.target.files[0]);
+            }
+        });
+
+        // Main processing function
+        async function processFile(file) {
+            if (!file.name.toLowerCase().endsWith('.eml')) {
+                alert('Please upload a valid .eml file.');
+                return;
+            }
+
+            // Update UI State
+            uploadZone.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            try {
+                // Read the file as an ArrayBuffer for the parser
+                const arrayBuffer = await file.arrayBuffer();
+                
+                // Parse the EML file
+                const parser = new PostalMime();
+                const email = await parser.parse(arrayBuffer);
+
+                // Populate Meta Information
+                document.getElementById('email-subject').textContent = email.subject || 'No Subject';
+                document.getElementById('email-from').textContent = email.from ? `${email.from.name || ''} <${email.from.address}>` : 'Unknown Sender';
+                
+                const toAddresses = email.to ? email.to.map(t => `${t.name || ''} <${t.address}>`).join(', ') : 'Undisclosed Recipients';
+                document.getElementById('email-to').textContent = toAddresses;
+                
+                document.getElementById('email-date').textContent = email.date ? new Date(email.date).toLocaleString() : 'Unknown Date';
+
+                // Handle Body (Prefer HTML, fallback to plain text)
+                const iframe = document.getElementById('email-body-frame');
+                if (email.html) {
+                    iframe.srcdoc = email.html;
+                } else if (email.text) {
+                    // Convert plain text to basic HTML for formatting
+                    iframe.srcdoc = `<div style="font-family: sans-serif; white-space: pre-wrap; padding: 1rem;">${email.text}</div>`;
+                } else {
+                    iframe.srcdoc = '<div style="font-family: sans-serif; padding: 1rem; color: #64748b;">This email contains no viewable message body.</div>';
+                }
+
+                // Handle Attachments
+                const attachContainer = document.getElementById('attachments-container');
+                const attachList = document.getElementById('attachment-list');
+                attachList.innerHTML = ''; // clear previous
+
+                if (email.attachments && email.attachments.length > 0) {
+                    document.getElementById('attachment-count').textContent = email.attachments.length;
+                    attachContainer.classList.remove('hidden');
+
+                    email.attachments.forEach(att => {
+                        // Create object URL for downloading
+                        const blob = new Blob([att.content], { type: att.mimeType });
+                        const url = URL.createObjectURL(blob);
+                        
+                        // Format file size
+                        const sizeKb = (att.content.length / 1024).toFixed(1);
+
+                        // Build attachment Card
+                        const card = document.createElement('a');
+                        card.href = url;
+                        card.download = att.filename || 'unknown-attachment';
+                        card.className = "flex items-center p-3 border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-primary transition-all-custom group";
+                        
+                        card.innerHTML = `
+                            <div class="p-2 bg-blue-100 text-primary rounded-md mr-3 group-hover:bg-primary group-hover:text-white transition-colors">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                </svg>
+                            </div>
+                            <div class="overflow-hidden flex-grow">
+                                <p class="text-sm font-semibold text-slate-800 truncate">${att.filename || 'Unknown File'}</p>
+                                <p class="text-xs text-slate-500 mt-0.5">${sizeKb} KB</p>
+                            </div>
+                        `;
+                        attachList.appendChild(card);
+                    });
+                } else {
+                    attachContainer.classList.add('hidden');
+                }
+
+                // Switch UI states
+                loading.classList.add('hidden');
+                emailDisplay.classList.remove('hidden');
+                resetBtn.classList.remove('hidden');
+
+            } catch (error) {
+                console.error('Error parsing EML:', error);
+                alert('An error occurred while parsing the email. The file might be corrupted or in an unsupported format.');
+                loading.classList.add('hidden');
+                uploadZone.classList.remove('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
